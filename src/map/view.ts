@@ -80,7 +80,12 @@ export class MapView {
     this.map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
     this.map.touchZoomRotate.disableRotation();
 
-    this.runner = new Marker({ element: make('coureur', RUNNER), rotationAlignment: 'map', opacityWhenCovered: '0.6' });
+    this.runner = new Marker({
+      element: make('coureur', RUNNER),
+      rotationAlignment: 'map',
+      pitchAlignment: 'viewport',
+      opacityWhenCovered: '0.6',
+    });
     this.parking = new Marker({ element: make('parking', PARKING), opacityWhenCovered: '0.4' });
     this.ghost = new Marker({ element: make('fantome') });
 
