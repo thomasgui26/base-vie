@@ -5,11 +5,12 @@ import { defineConfig } from 'vitest/config';
 const DAY = 86_400;
 
 /** Garde sur l'appareil les tuiles déjà affichées : la carte vue avant de partir reste visible sans réseau. */
-const keepTiles = (cacheName: string, host: RegExp, maxEntries: number) => ({
+const keepTiles = (name: string, host: RegExp, maxEntries: number) => ({
   urlPattern: ({ url }: { url: URL }) => host.test(url.hostname),
   handler: 'CacheFirst' as const,
   options: {
-    cacheName,
+    // Préfixe : les autres sites du même compte GitHub Pages partagent cette mémoire.
+    cacheName: `basevie-${name}`,
     expiration: { maxEntries, maxAgeSeconds: 60 * DAY, purgeOnQuotaError: true },
     cacheableResponse: { statuses: [200] },
   },
@@ -47,7 +48,7 @@ export default defineConfig({
           {
             urlPattern: /^https:\/\/tiles\.openfreemap\.org\/planet$/,
             handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'plan-index' },
+            options: { cacheName: 'basevie-plan-index' },
           },
           keepTiles('plan', /^tiles\.openfreemap\.org$/, 800),
         ],
