@@ -1,0 +1,59 @@
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+import { defineConfig } from 'vitest/config';
+
+const DAY = 86_400;
+
+/** Garde sur l'appareil les tuiles déjà affichées : la carte vue avant de partir reste visible sans réseau. */
+const keepTiles = (cacheName: string, host: RegExp, maxEntries: number) => ({
+  urlPattern: ({ url }: { url: URL }) => host.test(url.hostname),
+  handler: 'CacheFirst' as const,
+  options: {
+    cacheName,
+    expiration: { maxEntries, maxAgeSeconds: 60 * DAY, purgeOnQuotaError: true },
+    cacheableResponse: { statuses: [200] },
+  },
+});
+
+export default defineConfig({
+  // Chemins relatifs : l'app marche à la racine d'un domaine comme sous /base-vie/ (GitHub Pages).
+  base: './',
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      manifest: {
+        name: 'Base Vie',
+        short_name: 'Base Vie',
+        description: 'Plan de course et suivi pour l’équipe d’assistance.',
+        lang: 'fr',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        background_color: '#0a0c0c',
+        theme_color: '#0a0c0c',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,gpx}', 'assets/*-latin-wght-*.woff2'],
+        maximumFileSizeToCacheInBytes: 3_000_000,
+        runtimeCaching: [
+          keepTiles('photos', /(^|\.)geopf\.fr$|maps\.eox\.at$/, 3000),
+          keepTiles('relief', /^s3\.amazonaws\.com$/, 400),
+          {
+            urlPattern: /^https:\/\/tiles\.openfreemap\.org\/planet$/,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'plan-index' },
+          },
+          keepTiles('plan', /^tiles\.openfreemap\.org$/, 800),
+        ],
+      },
+    }),
+  ],
+  build: { chunkSizeWarningLimit: 1100 },
+  test: { environment: 'jsdom', include: ['src/**/*.test.ts'] },
+});
