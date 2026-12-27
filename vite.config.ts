@@ -5,8 +5,9 @@ import { defineConfig } from 'vitest/config';
 const DAY = 86_400;
 
 /** Garde sur l'appareil les tuiles déjà affichées : la carte vue avant de partir reste visible sans réseau. */
-const keepTiles = (name: string, host: RegExp, maxEntries: number) => ({
-  urlPattern: ({ url }: { url: URL }) => host.test(url.hostname),
+const keepTiles = (name: string, urlPattern: RegExp, maxEntries: number) => ({
+  // Une expression, pas une fonction : elle est recopiée telle quelle dans le service worker.
+  urlPattern,
   handler: 'CacheFirst' as const,
   options: {
     // Préfixe : les autres sites du même compte GitHub Pages partagent cette mémoire.
@@ -43,14 +44,14 @@ export default defineConfig({
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,gpx}', 'assets/*-latin-wght-*.woff2'],
         maximumFileSizeToCacheInBytes: 3_000_000,
         runtimeCaching: [
-          keepTiles('photos', /(^|\.)geopf\.fr$|maps\.eox\.at$/, 3000),
-          keepTiles('relief', /^s3\.amazonaws\.com$/, 400),
+          keepTiles('photos', /^https:\/\/(data\.geopf\.fr|tiles\.maps\.eox\.at)\//, 3000),
+          keepTiles('relief', /^https:\/\/s3\.amazonaws\.com\/elevation-tiles-prod\//, 400),
           {
             urlPattern: /^https:\/\/tiles\.openfreemap\.org\/planet$/,
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'basevie-plan-index' },
           },
-          keepTiles('plan', /^tiles\.openfreemap\.org$/, 800),
+          keepTiles('plan', /^https:\/\/tiles\.openfreemap\.org\//, 800),
         ],
       },
     }),
