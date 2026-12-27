@@ -52,7 +52,7 @@ export class MapView {
   private readonly runner: Marker;
   private readonly parking: Marker;
   private readonly ghost: Marker;
-  private readonly stops = new Map<string, { marker: Marker; el: HTMLElement; stop: MapStop }>();
+  private readonly stops = new Map<string, { marker: Marker; el: HTMLElement; stop: MapStop; labelWidth: number }>();
   private ready = false;
   private queue: (() => void)[] = [];
   private pick: ((p: LatLng) => void) | null = null;
@@ -184,7 +184,8 @@ export class MapView {
           e.stopPropagation();
           this.onSelect(stop.id);
         });
-        entry = { el, stop, marker: new Marker({ element: el, opacityWhenCovered: '0.35' }).setLngLat(stop).addTo(this.map) };
+        const marker = new Marker({ element: el, opacityWhenCovered: '0.35' }).setLngLat(stop).addTo(this.map);
+        entry = { el, stop, marker, labelWidth: 0 };
         this.stops.set(stop.id, entry);
       }
       entry.stop = stop;
@@ -194,7 +195,11 @@ export class MapView {
       for (const state of ['fait', 'prochain', 'a-venir']) entry.el.classList.toggle(`est-${state}`, stop.state === state);
       entry.el.classList.toggle('est-choisi', stop.id === selectedId);
       entry.el.classList.toggle('sans-equipe', !stop.assist);
-      entry.el.querySelector('.etape-nom')!.textContent = stop.name;
+      entry.el.classList.remove('nom-cache');
+      const label = entry.el.querySelector<HTMLElement>('.etape-nom')!;
+      label.textContent = stop.name;
+      // Le nom du prochain ravito a une étiquette, plus éloignée du point.
+      entry.labelWidth = label.offsetWidth + (stop.state === 'prochain' || stop.id === selectedId ? 34 : 22);
     }
     this.untangleLabels();
   }
@@ -262,7 +267,7 @@ export class MapView {
     const taken: [number, number, number, number][] = [];
     for (const entry of [...this.stops.values()].sort((a, b) => rank(a) - rank(b))) {
       const { x, y } = this.map.project(entry.stop);
-      const width = entry.stop.name.length * 7.2 + 30;
+      const width = entry.labelWidth;
       const flip = x + width > right && x < right;
       const box: [number, number, number, number] = flip ? [x - width, y - 12, x + 10, y + 12] : [x - 10, y - 12, x + width, y + 12];
       const clash = taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
