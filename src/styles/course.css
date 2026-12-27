@@ -1,0 +1,380 @@
+/* Mise en page de l'écran d'une course : carte, panneau, navigation. */
+
+.course {
+  position: relative;
+  min-height: 100dvh;
+}
+
+/* ---------- Scène : la carte et ce qui flotte dessus ---------- */
+
+.scene {
+  position: sticky;
+  top: 0;
+  z-index: 0;
+  display: grid;
+  grid-template: 'titre titre' auto '. .' 1fr 'commandes puces' auto / auto 1fr;
+  gap: 0 8px;
+  height: 40dvh;
+  min-height: 310px;
+  padding: calc(14px + env(safe-area-inset-top)) 14px 34px;
+  overflow: hidden;
+  background: #0c0f0e;
+}
+
+.scene > :not(.carte-monde) {
+  position: relative;
+  z-index: 2;
+}
+
+.scene::before,
+.scene::after {
+  content: '';
+  position: absolute !important;
+  z-index: 1 !important;
+  inset: 0 0 auto;
+  height: 150px;
+  background: linear-gradient(180deg, rgb(10 12 12 / 0.88), rgb(10 12 12 / 0.55) 50%, transparent);
+  pointer-events: none;
+}
+
+.scene::after {
+  inset: auto 0 0;
+  height: 110px;
+  background: linear-gradient(0deg, rgb(10 12 12 / 0.75), transparent);
+}
+
+.titre {
+  grid-area: titre;
+  pointer-events: none;
+}
+
+.titre .titre-1 {
+  display: -webkit-box;
+  max-width: calc(100% - 44px);
+  overflow: hidden;
+  font-size: 27px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.titre-etat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 3px;
+  color: #d3d9d5;
+}
+
+.titre-etat b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.titre-puces {
+  grid-area: puces;
+  align-self: end;
+  justify-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.titre-puces .puce {
+  min-height: 44px;
+  border-radius: 22px;
+  background: rgb(24 28 27 / 0.86);
+  backdrop-filter: blur(12px);
+}
+
+.puce-plan,
+.puce-courses span {
+  display: none;
+}
+
+.commandes {
+  grid-area: commandes;
+  align-self: end;
+  display: flex;
+  gap: 8px;
+}
+
+/* Sur téléphone, on zoome avec les doigts. */
+.commande-zoom {
+  display: none;
+}
+
+.carte-panne {
+  max-width: 420px;
+  margin-bottom: 12px;
+}
+
+/* ---------- Panneau ---------- */
+
+.panneau {
+  position: relative;
+  z-index: 3;
+  margin-top: -22px;
+  padding: 12px 12px calc(var(--barre-bas) + 20px);
+  border-radius: 24px 24px 0 0;
+  background: var(--nuit);
+}
+
+.panneau-tete {
+  padding: calc(18px + env(safe-area-inset-top)) 6px 16px;
+}
+
+.panneau-tete .etiquette {
+  margin-bottom: 2px;
+}
+
+/* ---------- Navigation : en bas sur téléphone, en haut sur ordinateur ---------- */
+
+.barre {
+  position: fixed;
+  z-index: 30;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--barre-bas);
+  padding: 0 12px env(safe-area-inset-bottom);
+  background: rgb(15 18 17 / 0.9);
+  backdrop-filter: blur(18px);
+}
+
+.barre .marque {
+  display: none;
+}
+
+.onglets {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.onglets a {
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  border-radius: 23px;
+  color: var(--gris);
+  font-size: 15.5px;
+}
+
+.onglets a[aria-current],
+.barre-reglages[aria-current] {
+  background: var(--puce-vive);
+  color: var(--craie);
+}
+
+.barre-reglages {
+  background: none;
+}
+
+/* ---------- Récap et réglages : la carte s'efface ---------- */
+
+.onglet-recap .scene,
+.onglet-reglages .scene {
+  position: absolute;
+  inset: 0 0 auto;
+  visibility: hidden;
+}
+
+.onglet-recap .panneau,
+.onglet-reglages .panneau {
+  margin-top: 0;
+  border-radius: 0;
+  min-height: 100dvh;
+}
+
+/* ---------- Placement sur la carte : elle prend tout l'écran ---------- */
+
+.en-placement .scene {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  height: auto;
+}
+
+.en-placement .panneau,
+.en-placement .barre,
+.en-placement .titre,
+.en-placement .titre-puces {
+  visibility: hidden;
+}
+
+.placement {
+  position: absolute !important;
+  top: calc(14px + env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 10px 10px 18px;
+  border-radius: 26px;
+  background: var(--craie);
+  color: #0a0c0c;
+  font-weight: 600;
+}
+
+.placement .btn {
+  background: #0a0c0c;
+  color: var(--craie);
+}
+
+/* ---------- Ordinateur et tablette à l'horizontale ---------- */
+
+@media (min-width: 960px) {
+  .course {
+    --panneau: clamp(440px, 41vw, 680px);
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .scene {
+    position: absolute;
+    inset: 0;
+    grid-template: 'titre' auto 'puces' auto '.' 1fr 'commandes' auto 'tableau' auto / minmax(0, 1fr);
+    gap: 14px;
+    height: auto;
+    padding: 84px 16px 16px calc(var(--panneau) + 40px);
+  }
+
+  .titre-puces {
+    justify-self: start;
+    justify-content: flex-start;
+  }
+
+  .titre-puces .puce {
+    min-height: 38px;
+    border-radius: var(--rayon-puce);
+  }
+
+  .puce-plan {
+    display: inline-flex;
+  }
+
+  .puce-courses span {
+    display: inline;
+  }
+
+  .commande-zoom {
+    display: grid;
+  }
+
+  .commande-plan {
+    display: none;
+  }
+
+  .tableau {
+    grid-area: tableau;
+  }
+
+  .scene::before {
+    inset: 0 auto 0 0;
+    width: calc(var(--panneau) + 190px);
+    height: auto;
+    background: linear-gradient(
+      90deg,
+      var(--nuit) calc(var(--panneau) - 40px),
+      rgb(10 12 12 / 0.72) calc(var(--panneau) + 40px),
+      transparent
+    );
+  }
+
+  .scene::after {
+    inset: 0 0 auto;
+    height: 210px;
+    background: linear-gradient(180deg, rgb(10 12 12 / 0.8), rgb(10 12 12 / 0.35) 55%, transparent);
+  }
+
+  .titre .titre-1 {
+    font-size: clamp(40px, 3.6vw, 58px);
+  }
+
+  .titre-etat {
+    margin-top: 10px;
+    font-size: 16px;
+  }
+
+  .barre {
+    position: absolute;
+    inset: 0 0 auto;
+    gap: 22px;
+    height: 68px;
+    padding: 0 16px 0 20px;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  .barre .marque {
+    display: block;
+  }
+
+  .onglets {
+    display: flex;
+    gap: 6px;
+  }
+
+  .onglets a {
+    min-height: 40px;
+    padding: 0 20px;
+    color: #cfd5d1;
+  }
+
+  .panneau {
+    position: absolute;
+    inset: 68px auto 0 0;
+    width: calc(var(--panneau) + 24px);
+    margin: 0;
+    padding: 0 12px 16px;
+    border-radius: 0;
+    background: none;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #333a37 transparent;
+  }
+
+  .panneau-tete {
+    padding: 12px 6px 18px;
+  }
+
+  .onglet-recap .scene {
+    inset: 0;
+  }
+
+  .onglet-recap .panneau {
+    width: auto;
+    right: 0;
+    min-height: 0;
+  }
+
+  .onglet-reglages .scene {
+    inset: 0;
+    visibility: visible;
+  }
+
+  .onglet-reglages .panneau {
+    min-height: 0;
+  }
+
+  .en-placement .scene {
+    position: absolute;
+    z-index: 0;
+  }
+
+  .en-placement .barre {
+    visibility: visible;
+  }
+
+  .placement {
+    top: 88px;
+    left: calc(var(--panneau) + 40px);
+    right: auto;
+  }
+}

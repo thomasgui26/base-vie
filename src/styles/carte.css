@@ -1,0 +1,223 @@
+/* Carte : repères des ravitos, du coureur, et commandes de MapLibre. */
+
+.carte-monde {
+  position: absolute !important;
+  inset: 0;
+  z-index: 0;
+  font-family: var(--texte);
+}
+
+.carte-monde .maplibregl-ctrl-bottom-right {
+  z-index: 2;
+  top: calc(12px + env(safe-area-inset-top));
+  right: 12px;
+  bottom: auto;
+}
+
+.carte-monde .maplibregl-ctrl-attrib.maplibregl-compact {
+  margin: 0;
+  min-height: 28px;
+  border-radius: 14px;
+  background: rgb(24 28 27 / 0.9);
+  color: var(--gris);
+  font: 500 12px/1.5 var(--texte);
+}
+
+.carte-monde .maplibregl-ctrl-attrib a {
+  color: var(--craie);
+}
+
+.carte-monde .maplibregl-ctrl-attrib-button {
+  top: 2px;
+  right: 2px;
+  background-color: transparent;
+  filter: invert(1);
+  opacity: 0.6;
+}
+
+/* ---------- Ravitos ---------- */
+
+.etape {
+  position: absolute;
+  width: 0;
+  height: 0;
+  color: var(--craie);
+}
+
+.etape-point {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  left: -9px;
+  top: -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #14201c 0 2.6px, var(--craie) 3.4px);
+  box-shadow: 0 0 0 1.5px rgb(10 12 12 / 0.35), 0 2px 10px rgb(0 0 0 / 0.65);
+}
+
+.etape-point::before {
+  content: '';
+  position: absolute;
+  inset: -13px;
+}
+
+.etape-nom {
+  position: absolute;
+  left: 15px;
+  top: -10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  text-shadow: 0 0 4px #0a0c0c, 0 0 10px #0a0c0c, 0 1px 2px #0a0c0c;
+}
+
+.etape.nom-cache .etape-nom {
+  display: none;
+}
+
+.etape.nom-a-gauche .etape-nom {
+  left: auto !important;
+  right: 15px;
+}
+
+.etape.nom-a-gauche:is(.est-prochain, .est-choisi) .etape-nom {
+  right: 26px;
+}
+
+.etape.sans-equipe .etape-point {
+  width: 12px;
+  height: 12px;
+  left: -6px;
+  top: -6px;
+  background: var(--craie);
+  opacity: 0.8;
+}
+
+.etape.sans-equipe .etape-nom {
+  left: 11px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.etape.est-fait .etape-point {
+  background: #aab2ad;
+}
+
+.etape.est-prochain {
+  z-index: 3;
+}
+
+.etape.est-prochain .etape-point,
+.etape.est-choisi .etape-point {
+  width: 24px;
+  height: 24px;
+  left: -12px;
+  top: -12px;
+  background: radial-gradient(circle, #14201c 0 4px, #fff 5px);
+  box-shadow: 0 0 0 7px rgb(255 255 255 / 0.22), 0 3px 14px rgb(0 0 0 / 0.7);
+}
+
+.etape.est-prochain .etape-nom,
+.etape.est-choisi .etape-nom {
+  left: 26px;
+  top: -14px;
+  padding: 0 11px;
+  border-radius: 10px;
+  background: rgb(24 28 27 / 0.88);
+  line-height: 28px;
+  text-shadow: none;
+}
+
+/* ---------- Point de l'équipe (parking) ---------- */
+
+.parking {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--parking);
+  color: #06121e;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.6);
+}
+
+.parking svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linejoin: round;
+}
+
+/* ---------- Coureur ---------- */
+
+.coureur {
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgb(158 166 161 / 0.62);
+  backdrop-filter: blur(3px);
+  pointer-events: none;
+}
+
+.coureur-fleche {
+  width: 20px;
+  height: 20px;
+  margin-top: -2px;
+  fill: #fff;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+}
+
+.coureur-radar {
+  position: absolute;
+  width: 124px;
+  height: 124px;
+  fill: none;
+  stroke: #fff;
+}
+
+.coureur-radar circle:first-child {
+  stroke-width: 1.2;
+  stroke-dasharray: 190 162;
+  opacity: 0.6;
+  transform-origin: center;
+  animation: radar 9s linear infinite;
+}
+
+.coureur-radar circle:last-child {
+  stroke-width: 1.5;
+  stroke-dasharray: 1.5 4.1;
+  opacity: 0.8;
+  fill: rgb(255 255 255 / 0.07);
+}
+
+@keyframes radar {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ---------- Kilomètre survolé sur le profil ---------- */
+
+.fantome {
+  z-index: 4;
+  width: 14px;
+  height: 14px;
+  border: 3px solid #0a0c0c;
+  border-radius: 50%;
+  background: var(--craie);
+  box-shadow: 0 0 0 1.5px var(--craie);
+  pointer-events: none;
+}
+
+@media (min-width: 960px) {
+  .carte-monde .maplibregl-ctrl-bottom-right {
+    top: 20px;
+    right: 74px;
+  }
+}
