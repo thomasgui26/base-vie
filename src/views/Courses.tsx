@@ -51,11 +51,13 @@ export function Courses() {
   };
 
   return (
-    <div className="page">
+    <div className={`page ${races.length ? '' : 'page-accueil'}`}>
+      {!races.length && <img className="accueil-photo" src="./accueil.webp" alt="" />}
       <header className="page-tete">
         <span className="marque">
           <Logo /> Base Vie
         </span>
+        {!races.length && <small className="accueil-credit">Photo © IGN</small>}
       </header>
       <main>
         <h1 className="titre-1">{races.length ? 'Tes courses' : 'Prépare la course, suis chaque étape'}</h1>
