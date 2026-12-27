@@ -9,8 +9,7 @@ const SIZE = 256;
 /** Le masque est flou : le dessiner en petit puis l'agrandir va beaucoup plus vite. */
 const MASK = 64;
 
-/** Demi-largeur de la bande en couleur : au moins tant de pixels à l'écran, et au moins tant de mètres. */
-const BAND_PX = 150;
+/** De près, la bande en couleur couvre au moins cette distance de part et d'autre du tracé. */
 const BAND_M = 900;
 const BAND_STEPS = 12;
 
@@ -38,7 +37,7 @@ const SENTINEL_MAX_ZOOM = 14;
 
 let path = new Float64Array(0);
 let latScale = 1;
-let density = 1;
+let bandPx = 150;
 const running = new Map<number, AbortController>();
 
 /** On relit chaque pixel : tout reste en mémoire centrale, jamais sur la carte graphique. */
@@ -69,7 +68,7 @@ function colorMask(z: number, x: number, y: number): Uint8ClampedArray | null {
   const world = SIZE * 2 ** z;
   const metersPerPixel = (40_075_016 * latScale) / world;
   const scale = MASK / SIZE;
-  const band = Math.max(BAND_PX * density, BAND_M / metersPerPixel) * scale;
+  const band = Math.max(bandPx, BAND_M / metersPerPixel) * scale;
   const ctx = canvas(MASK);
   ctx.beginPath();
   let [lastX, lastY] = [Infinity, Infinity];
@@ -162,7 +161,7 @@ const reply = (message: TileReply, transfer: Transferable[] = []) =>
 self.onmessage = async ({ data }: MessageEvent<TileRequest | { cancel: number } | TrackMessage>) => {
   if ('path' in data) {
     path = data.path;
-    density = data.density;
+    bandPx = data.band;
     const middle = path.length ? path[1 + 2 * Math.floor(path.length / 4)] : 0.5;
     latScale = 1 / Math.cosh(Math.PI * (1 - 2 * middle));
     return;
