@@ -3,26 +3,30 @@
  * le pays en gris, la couleur seulement le long du parcours.
  * Tout se passe ici, dans un worker, pour que la page reste fluide.
  */
-import type { TileReply, TileRequest } from './tiles';
+import type { TileReply, TileRequest, TrackMessage } from './tiles';
 
 const SIZE = 256;
 /** Le masque est flou : le dessiner en petit puis l'agrandir va beaucoup plus vite. */
-const MASK = 48;
+const MASK = 64;
 
-/** Demi-largeur de la bande en couleur : au moins tant de pixels, et au moins tant de mètres. */
-const BAND_PX = 135;
-const BAND_M = 3400;
+/** Demi-largeur de la bande en couleur : au moins tant de pixels à l'écran, et au moins tant de mètres. */
+const BAND_PX = 150;
+const BAND_M = 900;
 const BAND_STEPS = 12;
 
-const SATURATION = 0.86;
+/** Courbe de tons ; les blancs sont retenus pour que la neige n'éblouisse pas sur fond noir. */
+const curve = (max: number, power: number, gain = 1, floor = 0) =>
+  Uint8ClampedArray.from({ length: 256 }, (_, i) => {
+    const v = Math.min(1, Math.max(0, i / 255 - floor) * gain);
+    return v ** power * max * (1 - 0.3 * v ** 3);
+  });
 
-const GREY = new Uint8ClampedArray(256);
-const COLOR = new Uint8ClampedArray(256);
-for (let i = 0; i < 256; i++) {
-  const l = i / 255;
-  GREY[i] = Math.min(1, Math.max(0, l - 0.05) * 1.18) ** 1.35 * 205;
-  COLOR[i] = l ** 1.16 * 235;
-}
+/**
+ * Étalonnage. L'IGN sert deux séries de photos : une vue d'ensemble verte et contrastée
+ * jusqu'au zoom 12, puis des clichés plus clairs et bleutés. On ramène la seconde vers la première.
+ */
+const FAR = { saturation: 0.9, red: 256, blue: 250, grey: curve(205, 1.35, 1.18, 0.05), color: curve(235, 1.16) };
+const NEAR = { saturation: 1.08, red: 246, blue: 232, grey: curve(196, 1.4, 1.02, 0.05), color: curve(214, 1.22) };
 
 const ign = (z: number, x: number, y: number) =>
   'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS' +
@@ -34,10 +38,12 @@ const SENTINEL_MAX_ZOOM = 14;
 
 let path = new Float64Array(0);
 let latScale = 1;
+let density = 1;
 const running = new Map<number, AbortController>();
 
-const canvas = (size: number, readable: boolean) => {
-  const ctx = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: readable });
+/** On relit chaque pixel : tout reste en mémoire centrale, jamais sur la carte graphique. */
+const canvas = (size: number) => {
+  const ctx = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('Canvas indisponible');
   return ctx;
 };
@@ -52,7 +58,7 @@ async function fetchSentinel(z: number, x: number, y: number, signal: AbortSigna
   const up = Math.max(0, z - SENTINEL_MAX_ZOOM);
   const image = await fetchImage(sentinel(z - up, x >> up, y >> up), signal);
   if (!image) return null;
-  const ctx = canvas(SIZE, true);
+  const ctx = canvas(SIZE);
   const part = SIZE / 2 ** up;
   ctx.drawImage(image, (x % 2 ** up) * part, (y % 2 ** up) * part, part, part, 0, 0, SIZE, SIZE);
   return ctx.getImageData(0, 0, SIZE, SIZE).data;
@@ -63,8 +69,8 @@ function colorMask(z: number, x: number, y: number): Uint8ClampedArray | null {
   const world = SIZE * 2 ** z;
   const metersPerPixel = (40_075_016 * latScale) / world;
   const scale = MASK / SIZE;
-  const band = Math.max(BAND_PX, BAND_M / metersPerPixel) * scale;
-  const ctx = canvas(MASK, false);
+  const band = Math.max(BAND_PX * density, BAND_M / metersPerPixel) * scale;
+  const ctx = canvas(MASK);
   ctx.beginPath();
   let [lastX, lastY] = [Infinity, Infinity];
   let near = false;
@@ -92,8 +98,7 @@ function colorMask(z: number, x: number, y: number): Uint8ClampedArray | null {
     ctx.lineWidth = 2 * band * (1 - (0.65 * i) / (BAND_STEPS - 1));
     ctx.stroke();
   }
-  const full = canvas(SIZE, true);
-  full.imageSmoothingQuality = 'high';
+  const full = canvas(SIZE);
   full.drawImage(ctx.canvas, 0, 0, SIZE, SIZE);
   return full.getImageData(0, 0, SIZE, SIZE).data;
 }
@@ -114,7 +119,7 @@ async function patchHoles(px: Uint8ClampedArray, z: number, x: number, y: number
 
 async function render({ z, x, y }: TileRequest, signal: AbortSignal): Promise<ImageBitmap> {
   const image = await fetchImage(ign(z, x, y), signal);
-  const ctx = canvas(SIZE, true);
+  const ctx = canvas(SIZE);
   if (image) ctx.drawImage(image, 0, 0, SIZE, SIZE);
   else {
     ctx.fillStyle = '#fff';
@@ -125,19 +130,27 @@ async function render({ z, x, y }: TileRequest, signal: AbortSignal): Promise<Im
   await patchHoles(px, z, x, y, signal);
 
   const mask = path.length ? colorMask(z, x, y) : null;
-  const keep = Math.round(SATURATION * 256);
+  const grade = z > 12 ? NEAR : FAR;
+  const keep = Math.round(grade.saturation * 256);
+  const tone = (v: number) => grade.color[v < 0 ? 0 : v > 65_280 ? 255 : v >> 8];
   for (let i = 0; i < px.length; i += 4) {
-    const r = px[i];
     const g = px[i + 1];
-    const b = px[i + 2];
+    const r = (px[i] * grade.red) >> 8;
+    const b = (px[i + 2] * grade.blue) >> 8;
     const light = (54 * r + 183 * g + 19 * b) >> 8;
-    const grey = GREY[light];
+    const grey = grade.grey[light];
     const m = mask ? mask[i + 3] : 0;
+    if (!m) {
+      px[i] = 9 + grey;
+      px[i + 1] = 12 + grey;
+      px[i + 2] = 14 + grey;
+      continue;
+    }
     const w = 255 - m;
     const flat = light * (256 - keep);
-    px[i] = ((9 + grey) * w + (m && COLOR[(flat + r * keep) >> 8] * m)) / 255;
-    px[i + 1] = ((12 + grey) * w + (m && COLOR[(flat + g * keep) >> 8] * m)) / 255;
-    px[i + 2] = ((14 + grey) * w + (m && (COLOR[(flat + b * keep) >> 8] + 5) * m)) / 255;
+    px[i] = ((9 + grey) * w + tone(flat + r * keep) * m) / 255;
+    px[i + 1] = ((12 + grey) * w + tone(flat + g * keep) * m) / 255;
+    px[i + 2] = ((14 + grey) * w + (tone(flat + b * keep) + 5) * m) / 255;
   }
   ctx.putImageData(data, 0, 0);
   return ctx.canvas.transferToImageBitmap();
@@ -146,9 +159,10 @@ async function render({ z, x, y }: TileRequest, signal: AbortSignal): Promise<Im
 const reply = (message: TileReply, transfer: Transferable[] = []) =>
   (self as unknown as { postMessage(m: TileReply, t: Transferable[]): void }).postMessage(message, transfer);
 
-self.onmessage = async ({ data }: MessageEvent<TileRequest | { cancel: number } | { path: Float64Array<ArrayBuffer> }>) => {
+self.onmessage = async ({ data }: MessageEvent<TileRequest | { cancel: number } | TrackMessage>) => {
   if ('path' in data) {
     path = data.path;
+    density = data.density;
     const middle = path.length ? path[1 + 2 * Math.floor(path.length / 4)] : 0.5;
     latScale = 1 / Math.cosh(Math.PI * (1 - 2 * middle));
     return;

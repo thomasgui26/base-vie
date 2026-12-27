@@ -65,10 +65,9 @@ export class MapView {
     private readonly onSelect: (stopId: string) => void,
     onError: () => void,
   ) {
-    const retina = devicePixelRatio > 1.4;
     this.map = new MapLibreMap({
       container,
-      style: buildStyle(photoTiles(track, trackKey), retina),
+      style: buildStyle(photoTiles(track, trackKey)),
       bounds: this.boundsOf(0, totals(track).km),
       fitBoundsOptions: { padding: 40 },
       attributionControl: false,
@@ -85,15 +84,13 @@ export class MapView {
     this.parking = new Marker({ element: make('parking', PARKING), opacityWhenCovered: '0.4' });
     this.ghost = new Marker({ element: make('fantome') });
 
-    this.map.on('load', () => {
+    // Dès que le style est prêt, sans attendre les photos : le tracé s'affiche tout de suite.
+    this.map.once('style.load', () => {
       this.ready = true;
-      // MapLibre ouvre les crédits au départ ; ils restent à un toucher, derrière le « i ».
-      const credits = container.querySelector('.maplibregl-ctrl-attrib');
-      credits?.classList.remove('maplibregl-compact-show');
-      credits?.removeAttribute('open');
       this.queue.forEach((run) => run());
       this.queue = [];
     });
+    this.foldCredits(container);
     this.map.on('error', onError);
     this.map.on('click', (e) => this.pick?.({ lat: e.lngLat.lat, lng: e.lngLat.lng }));
     this.map.on('move', this.untangleLabels);
@@ -101,6 +98,18 @@ export class MapView {
 
   destroy() {
     this.map.remove();
+  }
+
+  /** MapLibre déplie les crédits au chargement ; ils restent à un toucher, derrière le « i ». */
+  private foldCredits(container: HTMLElement) {
+    const credits = container.querySelector('.maplibregl-ctrl-attrib');
+    const fold = () => {
+      credits?.classList.remove('maplibregl-compact-show');
+      credits?.removeAttribute('open');
+    };
+    credits?.addEventListener('click', () => this.map.off('sourcedata', fold));
+    this.map.on('sourcedata', fold);
+    this.map.once('idle', () => this.map.off('sourcedata', fold));
   }
 
   /** Attend que le style soit chargé avant d'y toucher. */

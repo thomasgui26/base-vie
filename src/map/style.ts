@@ -1,4 +1,5 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import { TILE_SIZE } from './tiles';
 
 export type MapMode = 'satellite' | 'plan';
 
@@ -69,7 +70,7 @@ const PHOTO_ROADS: LayerSpecification[] = [
   road('photo-route', ['motorway', 'trunk', 'primary', 'secondary'], 'rgba(255,255,255,0.16)', byZoom(9, 0.5, 13, 1.4, 17, 5), 10),
 ];
 
-const LABELS: LayerSpecification[] = [
+const PLAN_LABELS: LayerSpecification[] = [
   {
     id: 'nom-route',
     type: 'symbol',
@@ -87,13 +88,16 @@ const LABELS: LayerSpecification[] = [
     'source-layer': 'mountain_peak',
     minzoom: 11.5,
     layout: {
-      'text-field': ['concat', name, '\n', ['to-string', ['get', 'ele']], ' m'],
+      'text-field': ['case', ['has', 'ele'], ['concat', name, '\n', ['to-string', ['get', 'ele']], ' m'], name],
       'text-font': FONT,
       'text-size': 10.5,
       'text-line-height': 1.25,
     },
     paint: { 'text-color': '#c4cac6', 'text-halo-color': 'rgba(10,12,12,0.8)', 'text-halo-width': 1.1 },
   },
+];
+
+const PLACES: LayerSpecification[] = [
   {
     id: 'nom-lieu',
     type: 'symbol',
@@ -124,7 +128,7 @@ const relief = {
   maxzoom: 13,
 };
 
-export function buildStyle(photo: string[], retina: boolean): StyleSpecification {
+export function buildStyle(photo: string[]): StyleSpecification {
   return {
     version: 8,
     sky: {
@@ -140,8 +144,7 @@ export function buildStyle(photo: string[], retina: boolean): StyleSpecification
       photo: {
         type: 'raster',
         tiles: photo,
-        // Sur un écran dense, on demande le zoom supérieur pour garder une image nette.
-        tileSize: retina ? 128 : 256,
+        tileSize: TILE_SIZE,
         maxzoom: 19,
         attribution: 'Photos © IGN, <a href="https://s2maps.eu">Sentinel-2 cloudless</a> par EOX (Copernicus 2016)',
       },
@@ -178,12 +181,13 @@ export function buildStyle(photo: string[], retina: boolean): StyleSpecification
       line('halo-fait', 'fait', { 'line-color': '#000', 'line-opacity': 0.4, 'line-width': 8, 'line-blur': 4 }),
       line('reste', 'reste', { 'line-color': '#fff', 'line-width': 2.6, 'line-dasharray': [0.2, 2] }),
       line('fait', 'fait', { 'line-color': '#fff', 'line-width': 3 }),
-      ...LABELS,
+      ...PLAN_LABELS,
+      ...PLACES,
     ],
   };
 }
 
 export const MODE_LAYERS: Record<MapMode, string[]> = {
   satellite: [...PHOTO, ...PHOTO_ROADS].map((l) => l.id),
-  plan: [...PLAN, ...PLAN_ROADS].map((l) => l.id),
+  plan: [...PLAN, ...PLAN_ROADS, ...PLAN_LABELS].map((l) => l.id),
 };

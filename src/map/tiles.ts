@@ -9,9 +9,18 @@ export interface TileRequest {
   y: number;
 }
 
+export interface TrackMessage {
+  path: Float64Array<ArrayBuffer>;
+  density: number;
+}
+
 export type TileReply = { id: number; image: ImageBitmap } | { id: number; error: string };
 
 const SCHEME = 'photo';
+
+/** Sur un écran dense, une tuile couvre moitié moins d'écran : l'image reste nette. */
+const DENSITY = devicePixelRatio > 1.4 ? 2 : 1;
+export const TILE_SIZE = 256 / DENSITY;
 
 let worker: Worker | null = null;
 let nextId = 1;
@@ -41,6 +50,6 @@ function getWorker(): Worker {
 /** Donne le parcours au peintre de tuiles et renvoie l'adresse des tuiles à afficher. */
 export function photoTiles(track: Track, key: string): string[] {
   const path = new Float64Array(track.pts.flatMap((p) => mercator(p[0], p[1])));
-  getWorker().postMessage({ path }, [path.buffer]);
+  getWorker().postMessage({ path, density: DENSITY } satisfies TrackMessage, [path.buffer]);
   return [`${SCHEME}://${key}/{z}/{x}/{y}`];
 }
